@@ -4,14 +4,14 @@ The bottom layer of the quilt, in silicon logic. A cellular learning
 fabric — Hebbian edges, power-law forgetting, dial state, a fabric-wide
 tick — written in pure, generic Verilog-2005 (IEEE 1364-2005): no vendor
 primitives, no IP cores, no SystemVerilog, no floats. Every module is
-parameterized, fixed-point, and streaming. It is verified by a 23-bench
+parameterized, fixed-point, and streaming. It is verified by a 24-bench
 testbench suite, six SymbiYosys formal proofs, and a real iCE40 bitstream
 produced entirely with open tools, and its complete state travels in one
 flat binary file — QUF, the GGUF of cellular silicon — that a testbench,
 a soft core, or an FPGA load identically. This page states what exists
 and what is verified, matter-of-fact; the deep docs (map below) carry the
 rest of the story.
-> **The Quilt cell-fabric runtime in Verilog.** Part of the [polyformalism](https://github.com/SuperInstance/quilt-claude-charts/blob/main/QUILT_CHARTER.md) — the same cell model, expressed in 12+ languages, byte-exact compatible.
+> **The Quilt cell-fabric runtime in Verilog.** Part of the [polyformalism](https://github.com/SuperInstance/quilt-claude-charts/blob/main/QUILT_CHARTER.md) — the same cell model, expressed in 12+ languages. They share one canary hash; [see below](#the-canary) for what computes it here.
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache-2.0">
@@ -21,11 +21,11 @@ rest of the story.
 
 ## ✦ Why this port exists
 
-The Verilog port of the Quilt. The Verilog port is distinctive because of its position in the language hierarchy — `iverilog/quartus-compileable, Verilog-idiomatic, byte-exact with the rest of the polyformalism.
+The Verilog port of the Quilt. The Verilog port is distinctive because of its position in the language hierarchy — `iverilog/quartus-compileable, Verilog-idiomatic`, and able to reproduce the polyformalism's canary hash in simulation.
 
 | lane | command | result | where |
 |---|---|---|---|
-| RTL simulation | `make test` | **23/23 PASS** (✓ re-run 2026-09-03; the suite emits its own `SUITE SUMMARY: 23/23` line — the count is machine-derived, never hand-edited) | [docs/VERIFICATION.md](docs/VERIFICATION.md) |
+| RTL simulation | `make test` | **24/24 PASS** (✓ re-run 2026-12-24, Icarus 12.0; the suite emits its own `SUITE SUMMARY: 24/24` line — the count is machine-derived, never hand-edited) | [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 | Behavioral model | `make sim` | **34/34 OK** (✓ re-run 2026-08-30) | [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 | Formal proofs | `make formal` | **6/6 PASS** — 5 BMC + 1 k-induction (last full run 2026-08-29) | [docs/FORMAL-PROOFS.md](docs/FORMAL-PROOFS.md) |
 | iCE40 synth + PnR | `make synth && make pnr` | HX8K-CT256: **7,596/7,680 LC (98%), 44.43 MHz post-route @ 12 MHz target, 135,100-byte bitstream** (2026-08-29) | [docs/SYNTHESIS-RESULTS.md](docs/SYNTHESIS-RESULTS.md) |
@@ -197,8 +197,16 @@ not-covered list — read that section before relying on any of this:
   datapath legitimately part ways
   ([wheel/SPIN-19-rtl-honesty.md](wheel/SPIN-19-rtl-honesty.md)). No
   bench, sim, or formal proof above instantiates it.
-- **No CI.** Verification runs when an iterator runs it.
-The canonical serialization is `type(1) || id(8 LE) || dials(32 LE) || neighbors(8*N LE)`. The state hash is FNV-1a 64-bit. The test cell (id=1, dials=[1..16], neighbors=[2,3,4]) produces `0xe435d91d6d92a1d8` byte-exactly.
+- **CI covers two lanes.** `.github/workflows/ci.yml` runs `make test` and
+  `make sim` on push and pull request. The formal proofs, synthesis and
+  place-and-route run when an iterator runs them.
+The canonical serialization is `type(1) || id(8 LE) || dials(32 LE) || neighbors(8*N LE)`. The state hash is FNV-1a 64-bit. The test cell (id=1, dials=[1..16], neighbors=[2,3,4]) produces `0xe435d91d6d92a1d8`.
+
+<a id="the-canary"></a>In Verilog that hash is computed by one testbench,
+[`tb/tb_canary.v`](tb/tb_canary.v), which `make test` runs. No module under
+`rtl/` computes it: `rtl/live_canon.v` has a hash register that is set to the
+FNV start value and never updated, and the QUF loader checks CRC32. The table
+below is the family roll call; its marks are not checked from here.
 
 ## ✦ The full polyformalism
 

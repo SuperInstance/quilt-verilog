@@ -31,6 +31,7 @@ t() { # tbfile top extra_rtl
   fi
 }
 
+t tb/tb_canary.v           tb_canary
 t tb/tb_tick_sched.v       tb_tick_sched
 t tb/tb_flit_pipe.v        tb_flit_pipe
 t tb/tb_link_ringport.v    tb_link_ringport
